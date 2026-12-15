@@ -1,0 +1,21 @@
+# Environment files (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build artifacts
+node_modules/
+.next/
+out/
+build/
+.pio/
+*.o
+*.bin
+*.elf
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# OS & Editor
+.DS_Store
+Thumbs.db
