@@ -82,8 +82,11 @@ Mở trình duyệt tại `http://localhost:3000`. Nếu muốn ESP32 thật k�
 
 ---
 
-## Bước 6 — Nạp Firmware cho DORIS Lamp (Chỉ dành cho Bản Full `ATtiny85`)
+## Bước 6 — DORIS Lamp (Không cần nạp code cho bản đơn giản)
 
+> **Lưu ý:** Bản `DORIS Lamp` đơn giản (**Pin 3.7V + Công tắc + Mạch tăng áp 5V + LED trắng rọi sàn**) là mạch thuần phần cứng, **không cần nạp code** — bạn có thể bỏ qua bước này và xem sơ đồ đấu dây tại [`docs/HUONG_DAN_LAP_MACH.md`](HUONG_DAN_LAP_MACH.md#4-cụm-3--doris-lamp-đèn-pin-tháo-rời).
+
+*(Chỉ dành cho Bản Full `ATtiny85` tùy chọn:)*
 1. Mở `firmware/doris-lamp/doris-lamp.ino` (cần cài core `ATTinyCore` trong Arduino IDE).
 2. Chọn Board `ATtiny25/45/85 (No bootloader)`, Chip `ATtiny85`, Clock **`8 MHz (internal)`**.
 3. Kết nối mạch nạp (USBasp hoặc Arduino Uno làm *Arduino as ISP*), bấm **Burn Bootloader** 1 lần để đặt fuse 8MHz, sau đó bấm **Upload Using Programmer**.
@@ -96,7 +99,7 @@ Mở trình duyệt tại `http://localhost:3000`. Nếu muốn ESP32 thật k�
 2. **Mức 1 (AI dự báo):** Trên Web bấm preset **`1 · Chuẩn bị (AI)`**. Sau `~2–3s`, đèn chuyển **xanh dương gợn sóng**, loa phát *"Tối nay có nguy cơ ngập..."*.
 3. **Chống báo giả (Lau nhà):** Bấm nút **`Lau nhà`** trên đèn (hoặc trên Web), nhúng cảm biến vào nước → đèn **không** báo Mức 2 trong 15 phút.
 4. **Mức 2 (Nước vào nhà):** Tắt Lau nhà, nhúng cảm biến vào khay nước `≥ 30 giây` (hoặc bật nút **`Test`** trên đèn và kéo thanh trượt Web) → đèn chuyển **cam dâng theo cột**, bíp ngắn + loa báo.
-5. **Mức 3 (Nước dâng) + Mất điện:** Giữ ướt `≥ 10 phút` (hoặc dùng `time_scale = 60x` khi Test) → đèn **đỏ nháy + rọi sàn + còi hú**. Rút nguồn Adapter 5V → trạm vẫn chạy bằng pin dự phòng và đọc checklist mất điện.
+5. **Mức 3 (Nước dâng) + Đèn pin dự phòng:** Giữ ướt `≥ 10 phút` (hoặc dùng `time_scale = 60x` khi Test) → đèn **đỏ nháy + còi hú + loa**. Bật công tắc `DORIS Lamp` để kiểm tra chiếu sáng rọi sàn độc lập bằng pin + mạch tăng áp (có thể bật giả lập mất điện trên Web ở Test Mode).
 6. **Lỗi cảm biến:** Rút pin DORIS Sensor → sau 45 giây trạm chuyển **trắng nháy chậm** + báo *"Cảm biến bị lỗi"*.
 7. **Mất Wi-Fi:** Tắt Wi-Fi/Hotspot → nhúng cảm biến vào nước vẫn kích hoạt đầy đủ Mức 2 & Mức 3 tại chỗ.
 

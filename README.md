@@ -10,9 +10,9 @@
 | **Web Demo 3D & API** | [`web/`](web/) | Next.js App Router + Three.js 3D + REST API cho ESP32 |
 | **Firmware Trạm đèn** | [`firmware/doris-station/`](firmware/doris-station/) | ESP32-C3 / ESP32: AI Local, LED, DFPlayer, ESP-NOW, HTTP Polling |
 | **Firmware Cảm biến** | [`firmware/doris-sensor/`](firmware/doris-sensor/) | ESP32-C3: Xung đảo cực chống điện phân, bỏ phiếu 3/5, ESP-NOW |
-| **Firmware Đèn pin** | [`firmware/doris-lamp/`](firmware/doris-lamp/) | ATtiny85: Đèn pin tháo rời tự bật sáng khi rút trạm / mất điện |
+| **Firmware Đèn pin** | [`firmware/doris-lamp/`](firmware/doris-lamp/) | Tùy chọn bản Full `ATtiny85` *(bản thực tế dùng mạch thuần phần cứng không cần code)* |
 | **Âm thanh DFPlayer** | [`firmware/audio/`](firmware/audio/) | Script tạo 6 file MP3 giọng nói tiếng Việt & còi hú |
-| **Hướng dẫn lắp mạch** | [`docs/HUONG_DAN_LAP_MACH.md`](docs/HUONG_DAN_LAP_MACH.md) | Sơ đồ đấu nối chi tiết, bảng chân GPIO & kiểm tra an toàn |
+| **Hướng dẫn lắp mạch** | [`docs/HUONG_DAN_LAP_MACH.md`](docs/HUONG_DAN_LAP_MACH.md) · [`docs/SO_DO_MACH_TONG_THE.md`](docs/SO_DO_MACH_TONG_THE.md) | Sơ đồ đấu nối chi tiết, bảng chân GPIO & kiểm tra an toàn |
 | **Hướng dẫn đẩy code** | [`docs/HUONG_DAN_NAP_CODE.md`](docs/HUONG_DAN_NAP_CODE.md) | Hướng dẫn deploy Vercel, nạp Arduino IDE/PlatformIO & nghiệm thu |
 | **Kiến trúc & BOM** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/DANH_SACH_THIET_BI.md`](docs/DANH_SACH_THIET_BI.md) | Kiến trúc hệ thống & danh sách linh kiện |
 
@@ -56,16 +56,14 @@ Hệ thống gồm **4 thành phần** phối hợp khép kín:
   - Vi điều khiển trung tâm **ESP32** (hồ sơ đề xuất ESP32 / ESP32-C3) tích hợp Wi-Fi và watchdog phần cứng tự khởi động lại khi treo.
   - Dải LED **SK6812 RGBW** hiển thị ánh sáng sinh hoạt và 4 mức cảnh báo theo kiểu "thước đo".
   - **DFPlayer Mini + loa 3W** phát giọng nói tiếng Việt + **còi Piezo** dự phòng.
-  - Đèn trắng rọi sàn, cảm biến **Hall** nhận biết đèn pin đang gắn hay đã rút.
+  - Cảm biến **Hall** *(tùy chọn bản Full)* nhận biết đèn pin đang gắn hay đã rút.
   - **3 nút bấm vật lý**: `Tắt tiếng / Báo nhầm`, `Lau nhà`, `Test`.
-  - **Khối pin dự phòng 4×18650** (~44 Wh): duy trì **≥ 8 giờ** còi liên tục hoặc **~16 giờ** chiếu sáng trực đêm khi mất điện.
+  - **Nguồn `5V` trực tiếp (bản thực tế)**: Adapter `5V 2A` đi qua `1 mạch 5V cái` chia đều song song cho ESP32, Dải LED và DFPlayer *(đã bỏ mạch UPS và LED rọi sàn khỏi Station)*.
 
 ### 3.2. DORIS Lamp (Đèn pin tháo rời)
 - **Kích thước**: **Ø27 × 231 mm**.
-- **Cơ chế gắn/tháo**: Nam châm định vị + hốc vát mép chịu lực giữ; cổng **USB-C** nổi `±0,5 mm` chỉ truyền điện (không chịu lực cơ học), thao tác rút một tay với lực rút mục tiêu **≤ 20 N**.
-- **Phần cứng & hoạt động**: Dùng vi điều khiển **ATtiny85**, pin riêng **1×18650** + mạch sạc TP4056/DW01.
-  - *Khi cắm vào trạm*: Nhận 5V từ trạm, tự động sạc pin và sáng dịu làm đèn ngủ.
-  - *Khi rút ra, mất điện lưới hoặc ở mức báo động 3*: Tự động bật sáng mạnh để cầm tay di chuyển/sơ tán đồ đạc (hoạt động độc lập ngay cả khi ESP32 treo).
+- **Cơ chế gắn/tháo**: Nam châm định vị + hốc vát mép chịu lực giữ.
+- **Phần cứng & hoạt động (bản thực tế đơn giản)**: Dùng **Pin `3.7V`** (`18650` / LiPo) → **Công tắc ON/OFF** → **Mạch tăng áp `3.7V → 5V`** → **LED trắng `5V` (LED rọi sàn)** *(thuần phần cứng, không cần nạp code; tùy chọn thêm `TP4056` để sạc qua USB-C)*.
 
 ### 3.3. DORIS Sensor (Cảm biến ngập không dây)
 - **Kích thước**: **Ø60 × 18 mm**, đặt sát sàn tại ngưỡng cửa hoặc cạnh ống thoát sàn.
@@ -88,7 +86,7 @@ Hệ thống gồm **4 thành phần** phối hợp khép kín:
 | **0** | **Bình thường** | Không có nước | Vàng ấm (`2700–3000K`) làm đèn ngủ / trang trí | Im lặng; đèn pin sạc trên trạm |
 | **1** | **Chuẩn bị** | Dự báo mưa + triều cao (trước **~6 giờ**, nhắc lại **1–2 giờ**) | Xanh dương gợn sóng nhẹ | Phát giọng nói 1 lần: *"Tối nay có nguy cơ ngập, hãy kê đồ lên cao."* |
 | **2** | **Nước vào nhà** | Cảm biến ướt liên tục **≥ 30 giây** | Cam, cột sáng dâng | Bíp ngắt quãng + *"Nước đang vào nhà."* *(có thể bấm tắt âm)* |
-| **3** | **Nước dâng** | Cảm biến ướt **≥ 10 phút** và mưa/triều vẫn lên | Đỏ nháy + đèn trắng rọi sàn | Còi báo động + *"Nước đang dâng. Đừng chạm vào ổ cắm."* + đèn pin tự sáng mạnh |
+| **3** | **Nước dâng** | Cảm biến ướt **≥ 10 phút** và mưa/triều vẫn lên | Đỏ nháy | Còi báo động + *"Nước đang dâng. Đừng chạm vào ổ cắm."* + bật `DORIS Lamp` rọi sàn |
 
 ### 4.2. Trạng thái đặc biệt & Nguyên tắc cốt lõi
 - **Khi mất điện lưới**: Mạch tự chuyển sang pin dự phòng (`AO3401 + SS34`), giữ nguyên màu đèn theo mức cảnh báo hiện tại, đèn pin tự bật sáng mạnh và loa đọc checklist lưu sẵn: *(1) Ngắt cầu dao · (2) Kê đồ lên cao · (3) Dắt xe lên cao*. **Mất điện không đồng nghĩa với báo ngập** — trạm chỉ báo ngập khi có tín hiệu từ DORIS Sensor.

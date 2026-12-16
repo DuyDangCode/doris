@@ -13,7 +13,7 @@ Tài liệu này hướng dẫn chi tiết cách đấu nối dây, hàn linh ki
 
 | Phương án | Bo mạch chính | Phù hợp cho |
 |---|---|---|
-| **Phương án A — MVP (Khuyên dùng cho đồ án)** | `ESP32-C3 SuperMini` + `Mạch UPS 5V 2A` | Gọn nhẹ, ít mối hàn, chi phí thấp (`~550k–750k`), chạy đủ 4 mức cảnh báo + mất điện + loa + đèn. |
+| **Phương án A — MVP (Khuyên dùng cho đồ án)** | `ESP32-C3 SuperMini` + `Nguồn 5V trực tiếp qua mạch 5V cái` | Gọn nhẹ, ít mối hàn, chi phí thấp, chạy đủ 4 mức cảnh báo + loa + đèn. `DORIS Lamp` dùng pin + mạch tăng áp + LED trắng rọi sàn. |
 | **Phương án B — Bản Full** | `ESP32 DevKit V1 (30 chân)` | Có thêm cảm biến `Hall A3144`, mạch ngắt sạc `AO3401 VBUS` và đèn pin `ATtiny85` tự động. |
 
 ---
@@ -24,23 +24,19 @@ Tài liệu này hướng dẫn chi tiết cách đấu nối dây, hàn linh ki
 
 ```mermaid
 flowchart LR
-    Adapter["Adapter 5V 2A"] -->|"5V + GND"| PTC["Cầu chì PTC 1A"]
-    Adapter -->|"Nhánh chia áp 10k + 10k"| Mains["ESP32 PIN_MAINS_SENSE (ADC1)"]
-    PTC --> UPS["Mạch UPS 5V 2A + Pin 18650"]
-    UPS -->|"5V ổn định"| ESP["ESP32 (5V / VIN)"]
-    UPS -->|"5V ổn định"| LED["Dải LED SK6812/WS2812B"]
-    UPS -->|"5V ổn định"| DFP["DFPlayer Mini + Loa 3W"]
+    Adapter["Adapter 5V 2A"] -->|"5V + GND"| Fem["Mạch nguồn 5V cái (chia đều song song)"]
+    Fem -->|"5V + GND"| ESP["ESP32 (5V / VIN)"]
+    Fem -->|"5V + GND"| LED["Dải LED SK6812/WS2812B"]
+    Fem -->|"5V + GND"| DFP["DFPlayer Mini + Loa 3W"]
 ```
 
 ### 2.2. Bảng nối chân chi tiết (khớp `config.h`)
 
 | Chức năng | Chân `ESP32-C3 SuperMini` | Chân `ESP32 DevKit V1` | Kết nối phần cứng |
 |---|---|---|---|
-| **Nguồn 5V vào** | `5V` | `VIN` (`5V`) | Nối vào đầu ra `5V+` của mạch UPS |
-| **Mass chung** | `GND` | `GND` | Nối chung `GND` của UPS, LED, DFPlayer, Nút bấm |
-| **Phát hiện mất điện** | `GPIO1` (`PIN_MAINS_SENSE`) | `GPIO35` | Điểm giữa cầu chia áp `10kΩ + 10kΩ` lấy từ **5V Adapter TRƯỚC mạch UPS** |
+| **Nguồn 5V vào** | `5V` | `VIN` (`5V`) | Nối vào cực `5V+` của mạch nguồn `5V` cái |
+| **Mass chung** | `GND` | `GND` | Nối chung `GND` từ mạch `5V` cái với LED, DFPlayer, Nút bấm |
 | **Dải LED thước đo** | `GPIO3` (`PIN_LED_DATA`) | `GPIO18` | Qua **điện trở `330Ω`** nối tiếp vào chân `DIN` của dải LED |
-| **LED trắng rọi sàn** | `GPIO4` (`PIN_FLOOR_LED`) | `GPIO19` | Chân `Gate` MOSFET `AO3400` (kèm trở `10kΩ` kéo xuống `GND`) |
 | **Còi Piezo 5V** | `GPIO5` (`PIN_PIEZO`) | `GPIO23` | Chân `+` còi Piezo thụ động (`-` nối `GND`) |
 | **Nút Tắt tiếng / Báo nhầm** | `GPIO6` (`PIN_BTN_MUTE`) | `GPIO27` | 1 chân nút nối `GPIO`, chân còn lại nối `GND` |
 | **Nút Lau nhà (15p)** | `GPIO7` (`PIN_BTN_MOP`) | `GPIO32` | 1 chân nút nối `GPIO`, chân còn lại nối `GND` |
@@ -57,14 +53,14 @@ flowchart LR
 
 ```text
                         ┌───[ USB-C ]───┐
-   Còi Piezo (+) <───── │ GPIO5     5V  │ ─────> Nguồn 5V (từ UPS / USB)
+   Còi Piezo (+) <───── │ GPIO5     5V  │ ─────> Thanh 5V chung (từ mạch 5V cái)
    Nút Mute / Báo nhầm  │ GPIO6     GND │ ─────> Mass chung (GND)
    Nút Lau nhà (15p)    │ GPIO7     3V3 │        (Không dùng)
-   LED xanh trên bo     │ GPIO8   GPIO4 │ ─────> Gate MOSFET AO3400 (LED rọi sàn)
+   LED xanh trên bo     │ GPIO8   GPIO4 │        (Không dùng)
    (Strapping - bỏ)     │ GPIO9   GPIO3 │ ─────> Trở 330Ω -> DIN Dải LED
    Nút Test / Reset AI  │ GPIO10  GPIO2 │        (Không dùng)
-   DFPlayer TX ───────> │ GPIO20  GPIO1 │ <───── Cầu chia áp 10k+10k (Mất điện)
-   DFPlayer RX (qua 1k) │ GPIO21  GPIO0 │        (Tùy chọn Hall / Pin ADC)
+   DFPlayer TX ───────> │ GPIO20  GPIO1 │        (Không dùng)
+   DFPlayer RX (qua 1k) │ GPIO21  GPIO0 │        (Tùy chọn Hall)
                         └───────────────┘
 ```
 > **Lưu ý:** Trên một số bo `ESP32-C3 SuperMini`, chữ in trên mạch có thể ghi `5, 6, 7...` hoặc `TX` (`GPIO21`), `RX` (`GPIO20`). Luôn đối chiếu đúng vị trí vật lý theo sơ đồ trên.
@@ -93,20 +89,13 @@ flowchart LR
   ESP32 GND   ──────────> Chân (-) Còi Piezo (chân ngắn)
 ```
 
-#### 3) Sơ đồ đấu nối cụm Hiển thị (`LED` + `MOSFET AO3400`) & `3 Nút bấm vật lý`
+#### 3) Sơ đồ đấu nối cụm Hiển thị (`LED`) & `3 Nút bấm vật lý`
 
 ```text
   Dải LED thước đo (SK6812 RGBW / WS2812B):
     5V  ─────────────────────────────────> 5V  (Dải LED)
     GPIO3 ──[ Trở 330 Ω ]────────────────> DIN (Chú ý chiều mũi tên DIN -> DOUT)
     GND ─────────────────────────────────> GND (Dải LED)
-
-  LED trắng rọi sàn (Mức 3 - qua MOSFET AO3400):
-    5V  ──> (+) LED rọi sàn (-) ──> Drain (D) [AO3400] Source (S) ──> GND
-                                                 ▲
-                                              Gate (G)
-                                                 ├───[ Trở 10 kΩ ]───> GND
-                                                 └───────────────────< GPIO4
 
   3 Nút bấm vật lý (nhấn kéo xuống GND):
     GPIO6  ──[ Nút Mute / Báo nhầm ]──┐
@@ -123,31 +112,25 @@ flowchart LR
     DF_TX["DFPlayer TX"] -->|"GPIO20"| C3
     C3 -->|"GPIO5"| PIEZO["Còi Piezo 5V"]
     C3 -->|"GPIO3 qua 330Ω"| LED["Dải LED DIN"]
-    C3 -->|"GPIO4"| MOSFET["MOSFET AO3400 -> LED rọi sàn"]
     BTN["3 Nút bấm"] -->|"GPIO6, GPIO7, GPIO10"| C3
-    MAINS["Cầu chia áp 10k+10k"] -->|"GPIO1"| C3
 ```
 
-### 2.3. Sơ đồ cầu chia áp phát hiện mất điện (Bắt buộc đúng vị trí)
+### 2.3. Sơ đồ chia nguồn 5V trực tiếp qua mạch 5V cái
 
 ```text
-  [Adapter 5V+] ──┬──> [Cầu chì PTC 1A] ──> [Mạch UPS 5V IN+]
-                  │
-               [10 kΩ]
-                  │
-                  ├──────> Vào PIN_MAINS_SENSE (GPIO1 hoặc GPIO35) (~2.5V khi có điện)
-                  │
-               [10 kΩ]
-                  │
-  [Adapter GND] ──┴──────> GND chung
+  [Adapter 5V 2A] ──► [Mạch nguồn 5V cái]
+                         ├── 5V+ ──┬──► Bo #1 (5V)
+                         │         ├──► DFPlayer Mini (VCC)
+                         │         └──► Dải LED (5V)
+                         └── GND ──┴──► GND chung (Bo #1, DFPlayer, LED, Piezo, 3 Nút)
 ```
-> **Lưu ý:** Phải lấy nhánh chia áp **TRƯỚC mạch UPS**, nếu lấy sau UPS thì khi rút điện lưới mạch UPS vẫn ra 5V nên ESP32 sẽ không biết đang mất điện.
+> **Lưu ý:** Chia đều song song (hình sao) từ mạch `5V` cái, **không** đấu nối tiếp nguồn từ ESP32 hay qua dải LED để tránh sụt áp gây rè loa hoặc reset mạch. Khi cần cắm cáp USB-C máy tính vào Bo #1 để nạp code, **phải rút Adapter khỏi mạch 5V cái trước**.
 
 ### 2.4. Quy trình lắp ráp & kiểm tra bằng đồng hồ vạn năng
-1. Hàn pin `18650` vào mạch UPS 5V (đúng cực `+ / -`), kiểm tra đầu ra `5V` đo được `4.9V – 5.2V`.
-2. Hàn cầu chia áp `10kΩ + 10kΩ` từ đầu vào Adapter 5V; đo điểm giữa phải đạt `~2.45V – 2.6V` (không được vượt quá `3.3V`).
-3. Nối dải LED `SK6812/WS2812B` qua trở `330Ω` vào `PIN_LED_DATA`, cấp nguồn `5V` trực tiếp từ UPS (không lấy từ chân `3.3V` của ESP32).
-4. Nối `DFPlayer Mini` (`VCC -> 5V`, `GND -> GND`, `SPK_1` & `SPK_2` -> `Loa 3W`, `RX` qua trở `1kΩ` -> `PIN_DF_TX`, `TX` -> `PIN_DF_RX`).
+1. Cắm Adapter `5V 2A` vào **mạch nguồn 5V cái**, đo đầu ra `5V+ / GND` đạt `4.9V – 5.2V`.
+2. Hàn dây chia nhánh song song đều từ mạch `5V` cái tới: chân `5V/GND` của ESP32, chân `VCC/GND` của DFPlayer và `5V/GND` của dải LED.
+3. Nối dải LED `SK6812/WS2812B` qua trở `330Ω` vào `PIN_LED_DATA` (`GPIO3`).
+4. Nối `DFPlayer Mini` (`SPK_1` & `SPK_2` -> `Loa 3W`, `RX` qua trở `1kΩ` -> `PIN_DF_TX`, `TX` -> `PIN_DF_RX`).
 5. Nối 3 nút bấm và còi Piezo.
 6. **Kiểm tra thông mạch** giữa `5V` và `GND`, giữa `3.3V` và `GND` bằng đồng hồ vạn năng trước khi cắm điện.
 
@@ -173,12 +156,38 @@ Dùng `ESP32-C3 SuperMini` + Pin LiPo `3.7V 300–500mAh` + mạch sạc `TP4056
 
 ## 4. Cụm 3 — DORIS Lamp (Đèn pin tháo rời)
 
-- **Phương án MVP (Khuyên dùng):** Mua 1 đèn pin mini sạc USB-C (`30k–60k`), gắn nam châm Neodymium ở đáy để hít vào hốc thân trạm. Khi rút ra, bấm nút trên đèn để bật sáng.
-- **Phương án Full (`ATtiny85`):**
-  - `PB0` (Pin 5) → Gate MOSFET `AO3400` → `3×AMC7135` → LED trắng ấm.
-  - `PB1` (Pin 6) → Điện trở `330Ω` → LED báo pin yếu.
-  - `PB2` (Pin 7) → Điểm giữa cầu chia áp `10kΩ + 10kΩ` từ `VBUS` cổng `USB-C` cái (nhớ hàn 2 điện trở `5.1kΩ` từ `CC1`, `CC2` xuống `GND` để nhận sạc 5V).
-  - `PB3` (Pin 2) → Nút nhấn nguồn nối `GND`.
+### 4.1. Phương án đơn giản (Khuyên dùng — Thuần phần cứng, KHÔNG cần nạp code)
+Sử dụng **Pin 3.7V** (`18650` hoặc LiPo) + **Công tắc ON/OFF** + **Mạch tăng áp `3.7V → 5V`** + **LED trắng `5V` (LED rọi sàn)** *(tùy chọn thêm mạch sạc `TP4056` nếu muốn sạc trực tiếp qua USB-C)*.
+
+```mermaid
+flowchart LR
+    BAT["Pin 3.7V (18650 / LiPo)"] --> SW["Công tắc ON/OFF"]
+    SW --> BOOST["Mạch tăng áp 3.7V → 5V"]
+    BOOST --> LED["LED trắng 5V (LED rọi sàn)"]
+```
+
+```text
+  [Bản cơ bản]
+  Pin 3.7V (+) ──► [Công tắc ON/OFF] ──► [Tăng áp IN+]   [Tăng áp OUT+ (5V)] ──► (+) LED trắng 5V
+  Pin 3.7V (-) ────────────────────────► [Tăng áp IN-]   [Tăng áp OUT- (GND)] ──► (-) LED trắng 5V
+
+  [Tùy chọn có mạch sạc TP4056]
+  Pin 3.7V (+ / -) ──► [TP4056 B+ / B-]   [TP4056 OUT+] ──► [Công tắc] ──► [Tăng áp IN+]
+                                          [TP4056 OUT-] ─────────────────► [Tăng áp IN-]
+```
+
+**Quy trình lắp ráp 5 bước:**
+1. Kiểm tra đúng cực `+` / `-` của pin `3.7V` (đỏ `+`, đen `-`).
+2. Hàn dây `+` pin qua **Công tắc ON/OFF** rồi mới vào `IN+` mạch tăng áp (đặt công tắc trước mạch tăng áp để khi tắt không bị hao pin không tải).
+3. Cấp nguồn thử vào mạch tăng áp, dùng đồng hồ vạn năng đo `OUT+ / OUT-`; nếu là mạch chỉnh áp (`MT3608`), vặn biến trở về đúng **`5.0V`** trước khi hàn LED.
+4. Hàn `OUT+` vào cực `+` và `OUT-` vào cực `-` của **LED trắng `5V`** *(nếu dùng bóng LED trắng `3V` trần chưa có điện trở, phải nối tiếp thêm trở hạn dòng)*.
+5. Dán nam châm Neodymium ở đáy vỏ đèn pin để hít vào hốc trên thân trạm DORIS Station.
+
+### 4.2. Phương án Full (`ATtiny85` — Tự động bật sáng khi rút trạm, tùy chọn)
+- `PB0` (Pin 5) → Gate MOSFET `AO3400` → `3×AMC7135` → LED trắng ấm.
+- `PB1` (Pin 6) → Điện trở `330Ω` → LED báo pin yếu.
+- `PB2` (Pin 7) → Điểm giữa cầu chia áp `10kΩ + 10kΩ` từ `VBUS` cổng `USB-C` cái (nhớ hàn 2 điện trở `5.1kΩ` từ `CC1`, `CC2` xuống `GND` để nhận sạc 5V).
+- `PB3` (Pin 2) → Nút nhấn nguồn nối `GND`.
 
 ---
 
@@ -186,7 +195,8 @@ Dùng `ESP32-C3 SuperMini` + Pin LiPo `3.7V 300–500mAh` + mạch sạc `TP4056
 
 | Hiện tượng | Nguyên nhân | Cách khắc phục |
 |---|---|---|
-| **Loa DFPlayer bị rè hoặc kêu "tạch tạch"** | Thiếu trở `1kΩ` trên dây TX→RX hoặc nguồn 5V yếu | Hàn thêm trở `1kΩ` nối tiếp `PIN_DF_TX -> RX`; cấp 5V trực tiếp từ UPS, thêm tụ `100µF` song song nguồn DFPlayer. |
-| **ESP32 tự reset khi đèn sáng trắng hoặc loa nói** | Sụt áp nguồn 5V | Dùng Adapter `5V 2A` tốt và dây nguồn đủ to; giảm `ledBrightness` xuống `150` trong `set_config`. |
+| **Loa DFPlayer bị rè hoặc kêu "tạch tạch"** | Thiếu trở `1kΩ` trên dây TX→RX hoặc nguồn 5V yếu | Hàn thêm trở `1kΩ` nối tiếp `PIN_DF_TX -> RX`; lấy nhánh `5V` riêng trực tiếp từ mạch `5V` cái, thêm tụ `100µF` song song nguồn DFPlayer. |
+| **ESP32 tự reset khi đèn sáng trắng hoặc loa nói** | Sụt áp nguồn 5V | Dùng Adapter `5V 2A` tốt và dây nguồn đủ to; chia nhánh song song từ mạch `5V` cái; giảm `ledBrightness` xuống `150` trong `set_config`. |
+| **DORIS Lamp bật công tắc nhưng LED không sáng hoặc nhanh tụt pin** | Chưa chỉnh mạch tăng áp lên `5V` hoặc đặt công tắc sau mạch tăng áp | Đo lại `OUT+ / OUT-` đạt `5.0V` và kiểm tra đúng cực `+ / -` LED; dời công tắc lên trước `IN+` của mạch tăng áp. |
 | **Cảm biến không nhận nước hoặc báo ướt liên tục** | Ngưỡng `WET_FWD_THRESHOLD` chưa khớp hoặc 2 vít chạm nhau | Mở Serial Monitor của Sensor (`115200 baud`), xem giá trị `fwd` và `rev` khi khô/ướt rồi chỉnh lại trong `doris-sensor/config.h`. |
 | **Cảm biến Hall A3144 không nhận nam châm** | Lắp ngược mặt nam châm | `A3144` là cảm biến đơn cực (unipolar): lật ngược mặt nam châm lại gần mặt có chữ của `A3144`. |

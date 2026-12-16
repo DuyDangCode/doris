@@ -14,6 +14,9 @@ Hệ thống gồm **3 cụm phần cứng** (`DORIS Station`, `DORIS Lamp`, `DO
 
 ## 2. Cụm 1 — DORIS Station (Thân trạm gắn tường)
 
+> [!NOTE]
+> Mục 2–4 bên dưới ghi lại cấu hình lý thuyết trích từ hồ sơ PDF gốc. **Cấu hình mạch thực tế đang lắp** (Station dùng nguồn `5V` trực tiếp qua `1 mạch 5V cái`, bỏ UPS và LED rọi sàn; Lamp dùng `Pin 3.7V + Mạch tăng áp + LED trắng`) được cập nhật tại **Mục 6** và [`docs/SO_DO_MACH_TONG_THE.md`](SO_DO_MACH_TONG_THE.md).
+
 | Nhóm | Thiết bị / Linh kiện | SL dự kiến | Vai trò & Thông số chính |
 |---|---|---|---|
 | **Xử lý & Kết nối** | Vi điều khiển `ESP32` (hoặc `ESP32-C3`) | 1 | Bộ xử lý trung tâm: máy trạng thái 4 mức, Wi-Fi (Open-Meteo, Telegram, Web App), watchdog phần cứng |
@@ -88,10 +91,10 @@ Hệ thống gồm **3 cụm phần cứng** (`DORIS Station`, `DORIS Lamp`, `DO
 |---|---|---|---|
 | **Vi điều khiển `ESP32` / `ESP32-C3 SuperMini`** | `60.000 – 126.000` | `35.000 – 70.000` | Dùng `ESP32-C3 SuperMini` rất gọn, dễ nhét vừa hộp gá `58×27×124 mm`. **Không hạ xuống ESP8266** để đồng bộ giao tiếp `ESP-NOW` ổn định với Sensor. |
 | **LED `SK6812 RGBW`** (dải sáng thước đo) | `~180.000 – 250.000/m` | `~80.000` (cắt dây thừa) | Thay bằng `LED dây WS2812B 60 LED/m` (`~170.000đ/m`) hoặc thanh LED `WS2812` (`~35.000đ/thanh`), pha màu vàng ấm bằng code + thêm **điện trở `330Ω`** nối tiếp chân Data. *(Lưu ý: tránh mua nhầm chip `SK6812 RGB` 3 màu).* |
-| **LED trắng rọi sàn (Mức 3)** | `~10.000 – 20.000` | Tận dụng LED cũ | Thêm 1 đoạn LED trắng `5V` + 1 MOSFET nhỏ (`AO3400` / module MOSFET 5V) để bật khi kích hoạt Mức 3. |
 | **`DFPlayer Mini` + Thẻ nhớ `microSD`** | `33.000` + thẻ `~50.000` | `15.000 – 30.000` (thẻ cũ) | Nuôi nguồn `5V` ổn định và gắn **điện trở `1 kΩ`** trên đường `TX (ESP32) → RX (DFPlayer)` để tránh rè loa. |
 | **Loa mini `3W` + Còi `Piezo 5V`** | Loa `16.000 – 18.000`<br>Còi `3.000 – 16.000` | `0 – 10.000` (tháo loa/đồ chơi) | Có thể dùng chung loa `3W` phát cả file còi hú MP3 để bỏ bớt còi Piezo nếu thiếu chỗ trong vỏ. |
-| **Nguồn dự phòng Station** (`Adapter 5V 2A` + `1–2 cell 18650` + **Mạch UPS 5V 2A/3A**) | Adapter `40.000 – 55.000`<br>Pin `35.000 – 70.000/cell`<br>UPS 5V `~46.000` | Củ sạc cũ `0 – 20.000`<br>Pin tháo khối `15.000 – 25.000/cell` | Thay chuỗi hàn rời (`TP4056 + DW01 + AO3401 + SS34 + LDO`) bằng **1 mạch UPS 5V chuyên dụng**. Trích thêm **1 nhánh chia áp từ đầu vào `5V` của Adapter (trước UPS)** về GPIO của ESP32 để phát hiện mất điện lưới. *(Tránh dùng sạc dự phòng pass-through giá rẻ vì dễ reset khi rút điện hoặc tự tắt khi tải nhỏ).* |
+| **Nguồn `5V` trực tiếp Station** (`Adapter 5V 2A` + **`1 mạch nguồn 5V cái`**) | Adapter `40.000 – 55.000`<br>Mạch 5V cái `~10.000` | Củ sạc cũ `0 – 20.000` | Cấp nguồn `5V` trực tiếp từ Adapter qua **1 mạch 5V cái** (USB-C cái hoặc jack DC cái 5V), rồi chia đều song song (hình sao) `5V` và `GND` cho `ESP32`, `DFPlayer` và `Dải LED` *(đã bỏ mạch UPS, bỏ pin 18650 và cầu chia áp trên Station)*. |
+| **Cụm `DORIS Lamp` (Đèn pin rời đơn giản)** | Pin `35.000 – 70.000`<br>Tăng áp `~15.000`<br>LED trắng `~10.000 – 20.000`<br>Công tắc `~5.000` | Tận dụng pin/LED cũ `~15.000 – 30.000` | **Pin `3.7V`** (`18650` / LiPo) → **Công tắc ON/OFF** → **Mạch tăng áp `3.7V → 5V`** (`MT3608` / boost 5V) → **LED trắng `5V` (LED rọi sàn)** + nam châm giữ *(tùy chọn thêm mạch sạc `TP4056 ~10.000đ` nếu muốn sạc trực tiếp trong vỏ)*. |
 | **Cụm `DORIS Sensor` (không dây DIY)** | `ESP32-C3` (`~60.000`) + **Pin LiPo dẹt nhỏ** `3.7V 300–500mAh` + mạch sạc (`~25.000 – 40.000`) + 2 vít inox (`~5.000`) | `~50.000` (tận dụng linh kiện cũ) | Giao tiếp `ESP-NOW` (không cần Wi-Fi). **Bắt buộc dùng pin LiPo dẹt nhỏ** vì cell `18650` dài `65 mm` không nhét lọt vỏ `Ø60×18 mm`. Code cấp xung ngắn khi đọc 2 vít inox để chống điện phân. |
 | **Vỏ in 3D `PETG` + Ống tán sáng + 3 nút bấm** | In 3D `~180.000 – 350.000/bộ`<br>Nút bấm `~5.000` | Ống đèn tuýp LED T8 nhựa mờ cũ `0 – 20.000` | Thay ống mica trắng sữa đắt tiền bằng **ống vỏ đèn tuýp LED T8 nhựa mờ cũ** hoặc in 3D `PETG` trắng sữa chế độ `vase mode`. |
 
@@ -99,16 +102,16 @@ Hệ thống gồm **3 cụm phần cứng** (`DORIS Station`, `DORIS Lamp`, `DO
 
 | Thiết bị / Linh kiện | Giá mới (VNĐ) | Giá cũ / Tháo máy | Giải pháp thay thế thực dụng |
 |---|---|---|---|
-| **Mạch đèn pin rời `DORIS Lamp`** (`ATtiny85 + TP4056 + 1×18650 + AO3400 + 3×AMC7135`) | `~105.000 – 110.000` | `~40.000 – 60.000` (ruột đèn cũ) | Mua sẵn 1 đèn pin mini sạc USB-C (`30.000 – 60.000đ`), tháo ruột lắp vào vỏ in 3D `Ø27×231 mm` và dán nam châm ở đáy; khi demo rút ra bấm nút bật thủ công. |
+| **Nâng cấp `DORIS Lamp` Bản Full** (`ATtiny85 + TP4056 + 1×18650 + AO3400 + 3×AMC7135`) | `~105.000 – 110.000` | `~40.000 – 60.000` (ruột đèn cũ) | Tùy chọn nâng cấp nếu muốn đèn pin tự động bật sáng khi rút khỏi trạm hoặc khi mất điện 5V (bản đơn giản dùng công tắc tay đã đủ demo). |
 | **Cảm biến `Hall A3144` + Nam châm Neodymium + Dock `USB-C` nổi** | `~45.000` | Không đáng kể | Có thể chỉ gắn nam châm giữ đèn pin cho đúng tạo dáng, sạc đèn bằng dây USB-C rời. Nếu dùng `A3144`, nhớ thử đúng chiều cực nam châm (unipolar) và bật `INPUT_PULLUP`. |
 | **Cảm biến nước thương mại `IP67` (`Sonoff SNZB-05P` / `Tuya`)** | `~299.000` + pin `CR2477` (`46.000 – 85.000`) | `120.000 – 180.000` | **Không khuyến nghị** cho bản demo vì bị khóa hệ sinh thái (cần app riêng/Zigbee Hub), khó tích hợp trực tiếp vào ESP32. Dùng bản DIY + keo silicone bịt kín mép là đủ demo trong khay nước. |
 | **Tán đồng cấy nóng, vít inox 316, băng keo `3M VHB`** | `~60.000 – 100.000` | Không áp dụng | Với mẫu demo duy nhất, có thể dùng vít tự khoan nhựa `M3` thường + keo nến/keo AB cố định mạch bên trong. |
 
 ### 6.3. Tổng dự trù kinh phí cho mô hình sinh viên
 
-- **Bản MVP mua mới hoàn toàn** *(dùng giải pháp thay thế thông minh)*: **`550.000 – 750.000 VNĐ`** *(trong đó tiền in 3D vỏ chiếm khoảng `200.000 – 350.000đ`)*.
-- **Bản MVP tận dụng đồ cũ / tháo máy** *(pin 18650 tháo khối, củ sạc ĐT cũ, thẻ nhớ cũ, loa cũ, ống đèn tuýp hỏng)*: **`350.000 – 500.000 VNĐ`**.
-- **Bản Full** *(thêm đèn pin rời chế từ ruột đèn thương mại + Hall + nam châm + phụ kiện hoàn thiện)*: cộng thêm **`120.000 – 200.000 VNĐ`**.
+- **Bản MVP mua mới hoàn toàn** *(dùng nguồn 5V trực tiếp + Lamp pin/tăng áp)*: **`480.000 – 680.000 VNĐ`** *(trong đó tiền in 3D vỏ chiếm khoảng `200.000 – 350.000đ`)*.
+- **Bản MVP tận dụng đồ cũ / tháo máy** *(pin 18650 tháo khối, củ sạc ĐT cũ, thẻ nhớ cũ, loa cũ, ống đèn tuýp hỏng)*: **`300.000 – 450.000 VNĐ`**.
+- **Bản Full** *(thêm `ATtiny85` tự động cho đèn pin + Hall + phụ kiện hoàn thiện)*: cộng thêm **`100.000 – 180.000 VNĐ`**.
 
 ---
 

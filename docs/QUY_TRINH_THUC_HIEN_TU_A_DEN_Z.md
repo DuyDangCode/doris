@@ -1,6 +1,6 @@
 # Quy Trình Thực Hiện Dự Án DORIS Từ A–Z (Dành Cho Người Mới)
 
-Tài liệu này là **lộ trình từng bước một** để bạn đi từ 2 bo mạch `ESP32-C3 SuperMini` trần đến **toàn bộ hệ thống DORIS hoàn chỉnh** (Web 3D + AI Local + Đèn cảnh báo 4 mức + Âm thanh tiếng Việt + Cảm biến không dây + Pin dự phòng mất điện).
+Tài liệu này là **lộ trình từng bước một** để bạn đi từ 2 bo mạch `ESP32-C3 SuperMini` trần đến **toàn bộ hệ thống DORIS hoàn chỉnh** (Web 3D + AI Local + Đèn cảnh báo 4 mức + Âm thanh tiếng Việt + Cảm biến không dây + Nguồn 5V trực tiếp + Đèn pin rời `DORIS Lamp`).
 
 > **Nguyên tắc vàng:** Làm theo thứ tự **Nạp code & Test từng phần TRƯỚC → Lắp dây cuốn chiếu SAU**. Tuyệt đối không hàn kín hết mới nạp code.
 
@@ -8,7 +8,7 @@ Tài liệu này là **lộ trình từng bước một** để bạn đi từ 2
 
 1. **Không có điện 220V trong mạch:** Chỉ dùng củ sạc/Adapter **5V 2A** hợp quy.
 2. **Rút điện trước khi đấu dây:** Luôn rút cáp USB-C và ngắt nguồn pin trước khi cắm hoặc hàn thêm dây mới.
-3. **Không cấp 2 nguồn 5V cùng lúc:** Khi đã nối mạch UPS 5V vào chân `5V` của ESP32, phải **ngắt nguồn UPS** trước khi cắm cáp USB-C vào máy tính để nạp lại code.
+3. **Không cấp 2 nguồn 5V cùng lúc:** Khi đã nối `Mạch nguồn 5V cái` vào chân `5V` của ESP32, phải **rút Adapter khỏi mạch 5V cái** trước khi cắm cáp USB-C vào máy tính để nạp lại code.
 4. **Đặt mạch trên mặt khô cách điện:** Đặt trên bàn gỗ, nhựa, bìa giấy — không đặt lên vỏ laptop nhôm.
 
 ---
@@ -105,7 +105,6 @@ Bạn có 2 lựa chọn: chạy **Local LAN** (nhanh, test tại nhà) hoặc *
    - `WIFI_SSID_1` / `WIFI_PASS_1`: Tên & mật khẩu Wi-Fi **2.4 GHz**.
    - `WIFI_SSID_2` / `WIFI_PASS_2`: Hotspot 4G điện thoại (dự phòng).
    - `API_BASE_URL`: URL Web ở Bước 2 (không có dấu `/` ở cuối).
-   - **Tạm thời đặt `#define ENABLE_MAINS_SENSE 0`** _(vì chưa gắn mạch chia áp nguồn, để `1` mạch sẽ tưởng đang mất điện)_.
 2. Bấm **Upload** vào **Bo #1 (Station)** và mở Serial Monitor (`115200 baud`).
 3. Gõ chữ **`t`** rồi Enter trong ô nhập của Serial Monitor để bật Test Mode, sau đó bấm các kịch bản trên Web và gõ **`s`** + Enter để xem trạng thái.
 
@@ -199,22 +198,17 @@ Rút cáp Bo #1 trước khi nối:
 1. **Dải LED thước đo (`SK6812 RGBW` hoặc `WS2812B`):**
    - Kiểm tra `LED_TYPE_SK6812_RGBW` trong `config.h` (`1` nếu dùng SK6812, `0` nếu dùng WS2812B).
    - Nối `5V` → `5V`, `GND` → `GND`, `GPIO3` → **qua điện trở `330 Ω`** → chân **`DIN`** (chú ý chiều mũi tên trên dây LED).
-2. **LED trắng rọi sàn (Mức 3):** `GPIO4` → `Gate` MOSFET `AO3400` (kèm trở `10 kΩ` từ `Gate` xuống `GND`).
-3. **3 Nút bấm vật lý:** nối 1 chân vào `GND`, chân còn lại lần lượt vào `GPIO6` (Tắt tiếng / giữ 1.5s Báo nhầm), `GPIO7` (Lau nhà 15p), `GPIO10` (Test / giữ 1.5s Reset AI).
+2. **3 Nút bấm vật lý:** nối 1 chân vào `GND`, chân còn lại lần lượt vào `GPIO6` (Tắt tiếng / giữ 1.5s Báo nhầm), `GPIO7` (Lau nhà 15p), `GPIO10` (Test / giữ 1.5s Reset AI).
 
    **Sơ đồ đấu dây trực quan cụm Hiển thị & Nút bấm:**
    ```text
      Dải LED:   5V ──> 5V | GPIO3 ──[ Trở 330 Ω ]──> DIN | GND ──> GND
-     Rọi sàn:   5V ──> (+) LED (-) ──> Drain (D) [AO3400] Source (S) ──> GND
-                                           ▲
-                                        Gate (G) ──┬──[ Trở 10 kΩ ]──> GND
-                                                   └─────────────────< GPIO4
      3 Nút bấm: GPIO6 / GPIO7 / GPIO10 ──[ Nút nhấn ]──> GND
    ```
 
 ### 2. Kết quả đầu ra mong đợi
 
-- Mức 0 sáng vàng ấm, Mức 1 xanh dương thở, Mức 2 cam dâng cột, Mức 3 đỏ nháy + sáng LED rọi sàn.
+- Mức 0 sáng vàng ấm, Mức 1 xanh dương thở, Mức 2 cam dâng cột, Mức 3 đỏ nháy.
 - Bấm 3 nút vật lý thấy Web cập nhật trạng thái tương ứng.
 
 ### 3. Lỗi sai thường gặp & cách xử lý
@@ -228,43 +222,46 @@ Rút cáp Bo #1 trước khi nối:
 ### 1. Thao tác cụ thể
 
 1. **DORIS Sensor:** Hàn pin LiPo `3.7V` qua mạch sạc `TP4056` cấp nguồn cho Bo #2. Khoan 2 lỗ đáy hộp, vặn 2 vít Inox 316 chạm sát sàn (`~1 mm`), bơm keo silicone bịt kín chân vít bên trong hộp.
-2. **DORIS Lamp (MVP):** Dán nam châm Neodymium ở đáy đèn pin mini sạc USB-C để hít vào hốc trên thân trạm.
+2. **DORIS Lamp (bản đơn giản — không cần nạp code):**
+   - Hàn `Pin 3.7V (+)` → `Công tắc ON/OFF` → `Mạch tăng áp IN+`; `Pin 3.7V (-)` → `IN-`.
+   - Cấp nguồn thử, đo đầu ra `OUT+ / OUT-` của mạch tăng áp (chỉnh về đúng **`5.0V`** nếu là mạch `MT3608`).
+   - Hàn `OUT+` → `LED trắng (+)` và `OUT-` → `LED trắng (-)` *(tùy chọn thêm `TP4056` trước công tắc nếu muốn sạc trong vỏ)*.
+   - Dán nam châm Neodymium ở đáy vỏ đèn pin để hít vào hốc trên thân trạm.
 
 ### 2. Kết quả đầu ra mong đợi
 
-- Đặt cảm biến vào khay nước nông, nước không lọt vào bo mạch; rút đèn pin ra bấm bật sáng bình thường.
-
----
-
-## [ ] Bước 8 — Lắp khối Nguồn dự phòng UPS 5V + Cầu chia áp mất điện
-
-### 1. Thao tác cụ thể
-
-1. **Nạp code lần cuối TRƯỚC khi nối UPS:** Mở `firmware/doris-station/config.h`, đổi lại **`#define ENABLE_MAINS_SENSE 1`**, bấm **Upload** vào Bo #1, sau đó **rút cáp USB-C khỏi máy tính**.
-2. **Hàn cầu chia áp phát hiện mất điện (lấy TRƯỚC mạch UPS):**
-   ```text
-   Adapter 5V+ ──┬──> [Cầu chì PTC 1A] ──> [UPS 5V IN+]
-                 │
-              [10 kΩ]
-                 ├──> GPIO1 (PIN_MAINS_SENSE)
-              [10 kΩ]
-                 │
-   Adapter GND ──┴──> GND chung
-   ```
-3. **Đo kiểm bằng đồng hồ vạn năng trước khi cắm vào ESP32:**
-   - Đầu ra UPS đo được `4.9V – 5.2V`.
-   - Điểm giữa cầu chia áp đo được `~2.45V – 2.6V` (**tuyệt đối ≤ 3.3V**).
-   - Không có thông mạch (chập) giữa `5V` và `GND`.
-4. Nối đầu ra `5V` và `GND` của UPS vào chân `5V` và `GND` của Bo #1 + dải LED + DFPlayer.
-
-### 2. Kết quả đầu ra mong đợi
-
-- Cắm Adapter `5V 2A`: trạm chạy bình thường.
-- Rút Adapter `5V 2A`: trạm không bị tắt/reset, giữ nguyên màu đèn hiện tại và loa đọc _"Mất điện. Một, ngắt cầu dao..."_.
+- Đặt cảm biến vào khay nước nông, nước không lọt vào bo mạch; bật công tắc trên `DORIS Lamp` thấy LED trắng rọi sàn sáng mạnh bình thường.
 
 ### 3. Lỗi sai thường gặp & cách xử lý
 
-- **Rút điện lưới nhưng trạm không báo mất điện:** Do lấy nhầm nhánh chia áp **SAU** mạch UPS thay vì **TRƯỚC** mạch UPS.
+- **Đèn pin không sáng hoặc nhanh hết pin:** Quên chỉnh mạch tăng áp lên `5.0V`, hàn ngược cực LED, hoặc đặt công tắc sau mạch tăng áp khiến mạch tăng áp chạy không tải liên tục.
+
+---
+
+## [ ] Bước 8 — Lắp khối Nguồn 5V trực tiếp qua mạch 5V cái & chia đều thiết bị
+
+### 1. Thao tác cụ thể
+
+1. **Rút cáp USB-C khỏi Bo #1** trước khi đấu nguồn ngoài.
+2. **Đấu nguồn 5V trực tiếp qua mạch 5V cái (chia song song hình sao):**
+   ```text
+   Adapter 5V 2A ──► [Mạch nguồn 5V cái]
+                        ├── 5V+ ──┬──> Bo #1 (chân 5V)
+                        │         ├──> DFPlayer Mini (VCC)
+                        │         └──> Dải LED thước đo (5V)
+                        └── GND ──┴──> GND chung (Bo #1, DFPlayer, LED, Piezo, 3 nút)
+   ```
+3. **Đo kiểm bằng đồng hồ vạn năng trước khi cắm vào ESP32:**
+   - Đầu ra mạch `5V` cái đo được `4.9V – 5.2V`.
+   - Không có thông mạch (chập) giữa `5V` và `GND`.
+
+### 2. Kết quả đầu ra mong đợi
+
+- Cắm Adapter `5V 2A` vào mạch `5V` cái: trạm khởi động ổn định, chạy đồng thời LED + Loa + Wi-Fi không bị rè hay tự reset.
+
+### 3. Lỗi sai thường gặp & cách xử lý
+
+- **ESP32 bị reset khi loa nói hoặc LED sáng mạnh:** Do đấu nối tiếp nguồn qua ESP32 hoặc qua dải LED gây sụt áp; phải chia nhánh song song riêng trực tiếp từ mạch `5V` cái.
 
 ---
 
@@ -276,6 +273,6 @@ Rút cáp Bo #1 trước khi nối:
 | 2   | **Mức 1 (AI dự báo)**       | Bấm preset `1 · Chuẩn bị (AI)`                         | Sau `~2–3s` đèn xanh dương thở + loa nhắc kê đồ         |
 | 3   | **Chống báo giả (Lau nhà)** | Bấm nút `Lau nhà` → nhúng cảm biến                     | Đèn không nhảy Mức 2 trong 15 phút                      |
 | 4   | **Mức 2 (Nước vào nhà)**    | Tắt Lau nhà → nhúng nước `≥ 30s` (hoặc bật Test Mode)  | Đèn cam dâng cột + bíp ngắn + loa báo                   |
-| 5   | **Mức 3 + Mất điện**        | Giữ ướt `≥ 10p` (hoặc tua `60x` khi Test) → rút sạc 5V | Đèn đỏ nháy + rọi sàn + còi hú; rút điện vẫn chạy pin   |
+| 5   | **Mức 3 + Đèn pin dự phòng** | Giữ ướt `≥ 10p` (hoặc tua `60x` khi Test) + bật `DORIS Lamp` | Station đỏ nháy + còi hú + loa; đèn pin rọi sàn sáng độc lập |
 | 6   | **Lỗi cảm biến**            | Rút pin DORIS Sensor                                   | Sau `45s` đèn trắng nháy chậm + báo _"Cảm biến bị lỗi"_ |
 | 7   | **An toàn khi mất Wi-Fi**   | Tắt Wi-Fi/Hotspot → nhúng cảm biến vào nước            | Trạm vẫn kích hoạt đầy đủ Mức 2 & Mức 3 tại chỗ         |

@@ -20,7 +20,7 @@ flowchart LR
     TideCSV["CSV Triều Phú An"] -->|"Mực triều"| Web
     Web <-->|"HTTPS Polling (GET /api/device/env · POST /api/device/telemetry)"| Station["DORIS Station (ESP32 + AI Local)"]
     Sensor["DORIS Sensor (ESP-NOW)"] -->|"Cảm biến thật (khi Test = OFF)"| Station
-    Station -->|"5V USB-C / Hall"| Lamp["DORIS Lamp (Đèn pin rời)"]
+    Station -.->|"Nam châm giữ"| Lamp["DORIS Lamp (Pin + Tăng áp 5V + LED trắng)"]
 ```
 
 ---
@@ -33,7 +33,7 @@ doris/
 ├── firmware/
 │   ├── doris-station/          # Firmware thân trạm DORIS Station (ESP32 / ESP32-C3 + AI Local)
 │   ├── doris-sensor/           # Firmware cảm biến không dây DORIS Sensor (ESP32-C3, ESP-NOW)
-│   ├── doris-lamp/             # Firmware đèn pin tháo rời DORIS Lamp (ATtiny85)
+│   ├── doris-lamp/             # Firmware tùy chọn cho bản Full ATtiny85 (bản MVP thuần phần cứng)
 │   ├── audio/                  # Script tạo file MP3 giọng nói & còi cho DFPlayer Mini
 │   └── tests/                  # Bộ kiểm thử tự động C++ cho logic Station & Sensor
 ├── docs/
@@ -66,7 +66,8 @@ Không cần server ngoài: tận dụng **Next.js App Router** vừa làm giao 
   - Vì Serverless Functions không giữ RAM lâu dài giữa các lần cold start, sử dụng **Upstash Redis / Vercel KV** (gói miễn phí) để lưu `DemoState` và `DeviceTelemetry` (khi chạy local có thể fallback sang RAM/file JSON).
 
 ### 3.2. Phần cứng & Firmware (`firmware/`)
-- **DORIS Station (`ESP32` / `ESP32-C3`)**:
+- **DORIS Station (`ESP32-C3` / `ESP32`)**:
+  - **Nguồn 5V trực tiếp**: Lấy từ Adapter `5V 2A` đi qua `1 mạch 5V cái` chia đều song song cho ESP32, Dải LED và DFPlayer (bản MVP đã bỏ UPS và bỏ LED rọi sàn trên thân trạm).
   - **HTTPS Polling**: gọi `GET /api/device/env` định kỳ (`2–3 giây` khi trình diễn để phản hồi nhanh; `15–60 giây` khi chạy thường) và `POST /api/device/telemetry` mỗi khi đổi trạng thái hoặc theo chu kỳ heartbeat.
   - **Chế độ Test trên đèn (`test_mode`)**: bật/tắt bằng nút vật lý `Test` trên thân đèn. Khi `test_mode = true`, mạch bỏ qua `DORIS Sensor` thật và đọc khối `virtual_sensor` từ API Next.js.
   - **AI Local (Machine Learning trên ESP32)**:
@@ -76,7 +77,7 @@ Không cần server ngoài: tận dụng **Next.js App Router** vừa làm giao 
 - **DORIS Sensor (`ESP32-C3` DIY)**:
   - Giao tiếp không dây `ESP-NOW` với Station, cấp xung ngắn đảo cực qua GPIO để đọc 2 điện cực Inox (chống điện phân), xác nhận `3/5` mẫu trong `3 giây`, gửi trạng thái ướt/khô + pin + heartbeat định kỳ.
 - **DORIS Lamp (Đèn pin tháo rời)**:
-  - Hoạt động độc lập phần cứng: cắm trên trạm để sạc qua `USB-C`, tự bật sáng mạnh khi mất `5V` hoặc khi rút khỏi nam châm giữ trên trạm.
+  - Hoạt động độc lập thuần phần cứng: **Pin 3.7V → Công tắc ON/OFF → Mạch tăng áp 5V → LED trắng (LED rọi sàn)**, gắn nam châm giữ trên trạm *(bản Full `ATtiny85` trong `firmware/doris-lamp/` là tùy chọn mở rộng)*.
 
 ---
 
@@ -136,8 +137,8 @@ Mọi giao tiếp giữa `ESP32 ↔ Next.js API` sử dụng JSON qua HTTPS, xá
 | **0 · Bình thường** | Không có nước, `ai_flood_prob` thấp | Vàng ấm (`2700–3000K`) | Im lặng; đèn pin sạc trên trạm |
 | **1 · Chuẩn bị** | AI Local dự báo nguy cơ ngập cao (~6h trước) | Xanh dương gợn sóng | Loa nhắc 1 lần: *"Tối nay có nguy cơ ngập, hãy kê đồ lên cao."* |
 | **2 · Nước vào nhà** | Cảm biến (thật hoặc `virtual_sensor` khi Test) ướt `≥ 30s` | Cam dâng theo cột | Bíp ngắn + *"Nước đang vào nhà."* (bấm tắt tiếng được) |
-| **3 · Nước dâng** | Ướt `≥ 10 phút` + mưa/triều vẫn lên | Đỏ nháy + LED trắng rọi sàn | Còi hú + *"Nước đang dâng. Đừng chạm ổ cắm."* + đèn pin tự sáng |
-| **Mất điện** | Mạch chia áp mất `5V` đầu vào | Chạy pin, giữ màu mức hiện tại | Nói *"Mất điện."* + đọc checklist lưu sẵn; đèn pin tự sáng mạnh |
+| **3 · Nước dâng** | Ướt `≥ 10 phút` + mưa/triều vẫn lên | Đỏ nháy | Còi hú + *"Nước đang dâng. Đừng chạm ổ cắm."* + bật `DORIS Lamp` rọi sàn |
+| **Mất điện** | Giả lập trên Web (`Test Mode`) | Giữ màu mức hiện tại | Loa đọc checklist; `DORIS Lamp` (pin + tăng áp) chiếu sáng độc lập |
 | **Lỗi cảm biến** | Mất heartbeat hoặc pin yếu | Trắng nháy chậm | Nói *"Cảm biến bị lỗi."* (không bao giờ báo "an toàn") |
 
 **Nguyên tắc bất biến:**

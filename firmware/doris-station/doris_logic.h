@@ -204,7 +204,7 @@ struct StationInput {
   bool muted = false;
   bool lamp_docked = true;
   uint32_t lamp_docked_duration_ms = 1000;
-  uint8_t battery_pct = 95;
+  uint8_t battery_pct = 100;
   uint32_t uptime_s = 0;
 };
 
@@ -217,9 +217,8 @@ struct StationOutput {
   bool mop_active = false;
   bool muted = false;
   bool lamp_docked = true;
-  bool floor_led_on = false;
   bool vbus_enable = false;
-  uint8_t battery_pct = 95;
+  uint8_t battery_pct = 100;
   bool real_sensor_wet = false;
   uint32_t uptime_s = 0;
   char reason[96] = {0};
@@ -269,9 +268,8 @@ inline StationOutput evaluateDorisState(const StationInput& in) {
              "Moi truong an toan, den ngu vang am");
   }
 
-  // Nguyên tắc an toàn bất biến: Mức 3 luôn bật còi, bật rọi sàn, ngắt VBUS
+  // Nguyên tắc an toàn bất biến: Mức 3 luôn bật còi, ngắt VBUS
   out.muted = (out.alert_level == 3) ? false : in.muted;
-  out.floor_led_on = (out.alert_level == 3);
   out.lamp_docked = (out.power_outage || out.alert_level == 3) ? false : in.lamp_docked;
 
   // Cấp VBUS sạc đèn pin khi có điện lưới, đèn đang cắm đủ 300ms, và không ở Mức 3

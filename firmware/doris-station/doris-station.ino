@@ -231,7 +231,6 @@ void updateLeds(const StationOutput& out, uint32_t now_ms) {
   }
 
   strip.show();
-  digitalWrite(PIN_FLOOR_LED, out.floor_led_on ? HIGH : LOW);
 #if ENABLE_VBUS_CTRL
   if (PIN_VBUS_CTRL >= 0) {
     // AO3401 P-MOSFET thường dẫn khi kéo LOW (nếu dùng module NPN đảo thì đổi lại)
@@ -403,8 +402,6 @@ void setup() {
   delay(1500);
   Serial.println("\n=== DORIS STATION KHOI DONG ===");
 
-  pinMode(PIN_FLOOR_LED, OUTPUT);
-  digitalWrite(PIN_FLOOR_LED, LOW);
   pinMode(PIN_STATUS_LED, OUTPUT);
   pinMode(PIN_BTN_MUTE, INPUT_PULLUP);
   pinMode(PIN_BTN_MOP, INPUT_PULLUP);
@@ -513,11 +510,8 @@ void loop() {
     }
   }
 
-  // Đọc mất điện lưới & Hall
-  bool realPowerOutage = false;
-#if ENABLE_MAINS_SENSE
-  realPowerOutage = analogReadMilliVolts(PIN_MAINS_SENSE) < MAINS_PRESENT_MV;
-#endif
+  // Station dùng nguồn 5V trực tiếp (mất điện chỉ giả lập qua virtual_sensor trong Test Mode)
+  const bool realPowerOutage = false;
 
   bool lampDocked = true;
 #if ENABLE_HALL_SENSOR
@@ -526,11 +520,7 @@ void loop() {
   if (lampDocked && !prevLampDocked) lampDockedSinceMs = now_ms;
   prevLampDocked = lampDocked;
 
-  uint8_t batPct = 95;
-#if ENABLE_BATTERY_ADC
-  uint32_t mv = analogReadMilliVolts(PIN_BATTERY_ADC) * 2;
-  batPct = static_cast<uint8_t>(clampRange((mv - 3300.0f) / 9.0f, 0.0f, 100.0f));
-#endif
+  const uint8_t batPct = 100;
 
   // Tính thời gian ướt khi bật Test Mode + time_scale
   if (testMode && currentVirtual.sensor_wet) {

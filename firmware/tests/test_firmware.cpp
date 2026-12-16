@@ -66,7 +66,6 @@ int main() {
   StationOutput lvl3 = evaluateDorisState(in);
   assert(lvl3.alert_level == 3);        // Mức 3 bỏ qua Lau nhà
   assert(lvl3.muted == false);          // Mức 3 ép bật còi
-  assert(lvl3.floor_led_on == true);    // Bật LED rọi sàn
   assert(lvl3.vbus_enable == false);    // Ngắt VBUS để đèn pin tự sáng
   assert(lvl3.lamp_docked == false);
 
