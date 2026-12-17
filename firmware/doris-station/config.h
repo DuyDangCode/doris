@@ -10,13 +10,13 @@
 #endif
 
 // 2. Chọn loại LED dây: 1 = SK6812 RGBW (4 màu), 0 = WS2812B (3 màu)
-#define LED_TYPE_SK6812_RGBW 1
-#define LED_COUNT 18
+#define LED_TYPE_SK6812_RGBW 0
+#define LED_COUNT 60
 
 // 3. Wi-Fi chính & Wi-Fi dự phòng (Hotspot 4G điện thoại khi mang đi chấm đồ án)
 //    Lưu ý: ESP32 chỉ kết nối Wi-Fi băng tần 2.4 GHz (không dùng 5 GHz).
-#define WIFI_SSID_1 "PhuongAnh3"
-#define WIFI_PASS_1 "0938999953"
+#define WIFI_SSID_1 "Oppo " // Lưu ý: tên Wi-Fi có dấu cách ở cuối
+#define WIFI_PASS_1 "12345678"
 
 #define WIFI_SSID_2 "DORIS_HOTSPOT_4G"
 #define WIFI_PASS_2 "12345678"
@@ -25,7 +25,7 @@
 #define WIFI_PASS_3 ""
 
 // 4. Địa chỉ Web Next.js (Vercel hoặc IP LAN khi chạy npm run dev, không có dấu / cuối)
-#define API_BASE_URL "http://192.168.1.28:3000"
+#define API_BASE_URL "http://192.168.215.103:3000"
 
 // 5. Token bảo mật (để trống "" nếu chưa đặt DORIS_DEVICE_TOKEN trên Vercel)
 #define DEVICE_TOKEN ""
@@ -36,6 +36,8 @@
 // =============================================================================
 #define ENABLE_DFPLAYER 1    // 1 = Bật loa giọng nói DFPlayer Mini
 #define ENABLE_PIEZO 1       // 1 = Bật còi Piezo 5V
+#define PIEZO_ACTIVE_LOW 0   // 1 = Module còi 3 chân kích mức thấp (LOW kêu, HIGH tắt); 0 = Còi thụ động 2 chân (tone)
+#define MUTE_USE_TOGGLE_SWITCH 1 // 1 = Công tắc gạt (LOW = Tắt tiếng, HIGH = Bật tiếng); 0 = Nút nhấn nhả
 
 #if BOARD_ESP32_C3_SUPERMINI
 #define ENABLE_HALL_SENSOR 0 // C3 MVP mặc định 0 (đặt 1 nếu gắn Hall ở GPIO0)
@@ -45,11 +47,9 @@
 #define ENABLE_VBUS_CTRL 1   // ESP32 DevKit V1 bản Full bật sẵn VBUS
 #endif
 
-#define DEFAULT_TEST_MODE false
+#define DEFAULT_TEST_MODE true
 #define POLL_INTERVAL_MS 2500UL
 #define TELEMETRY_HEARTBEAT_MS 5000UL
-#define SENSOR_TIMEOUT_MS 45000UL
-#define STARTUP_GRACE_MS 20000UL
 
 // =============================================================================
 // SƠ ĐỒ CHÂN PHẦN CỨNG (KHÔNG ĐỤNG CHÂN STRAPPING & CHỈ DÙNG ADC1 VỚI WI-FI)

@@ -47,15 +47,15 @@ int main() {
   w = resetAiWeights();
   assert(std::fabs(w.w0 - (-2.3f)) < 1e-5f);
 
-  // 4. State Machine: Mức 0, 1, 2, 3, Lau nhà, Tắt tiếng, Mất điện, Lỗi cảm biến
+  // 4. State Machine: Mức 0, 1, 2, 3, Lau nhà, Tắt tiếng, Mất điện
   StationInput in;
   in.env = dryEnv;
   in.test_mode = false;
-  in.virtual_sensor = {true, 100, false, false, 10};
+  in.virtual_sensor = {true, 100, false, 10};
   assert(evaluateDorisState(in).alert_level == 0);  // test_mode OFF -> bỏ qua virtual_sensor
 
   in.test_mode = true;
-  in.virtual_sensor = {true, 45, false, false, 10};
+  in.virtual_sensor = {true, 45, false, 10};
   assert(evaluateDorisState(in).alert_level == 2);
 
   in.mop_active = true;
@@ -65,12 +65,12 @@ int main() {
   in.muted = true;
   StationOutput lvl3 = evaluateDorisState(in);
   assert(lvl3.alert_level == 3);        // Mức 3 bỏ qua Lau nhà
-  assert(lvl3.muted == false);          // Mức 3 ép bật còi
+  assert(lvl3.muted == true);           // Mức 3 tôn trọng nút tắt tiếng
   assert(lvl3.vbus_enable == false);    // Ngắt VBUS để đèn pin tự sáng
   assert(lvl3.lamp_docked == false);
 
   // Mất điện giữ nguyên mức hiện tại & ngắt VBUS
-  in.virtual_sensor = {false, 0, true, false, 10};
+  in.virtual_sensor = {false, 0, true, 10};
   in.mop_active = false;
   in.env = dryEnv;
   StationOutput outage = evaluateDorisState(in);
@@ -78,19 +78,12 @@ int main() {
   assert(outage.power_outage == true);
   assert(outage.vbus_enable == false);
 
-  // Lỗi cảm biến không bao giờ báo an toàn
-  in.virtual_sensor = {false, 0, false, true, 10};
-  StationOutput fault = evaluateDorisState(in);
-  assert(fault.sensor_fault == true);
-
   // 5. Sensor Registry (2 cảm biến DORIS Plus + deduplication)
   SensorRegistry reg;
   std::memcpy(&rx, &tx, sizeof(rx));
   reg.ingest(rx, 1000);
   reg.ingest(rx, 1500);  // Trùng lặp -> bỏ qua
   assert(reg.anyWet());
-  assert(!reg.hasFault(20000, 45000, 20000));
-  assert(reg.hasFault(70000, 45000, 20000));  // Mất heartbeat > 45s -> báo lỗi
 
   // 6. Sensor WetVoter (3/5 mẫu) & isWetReading
   assert(doris_sensor::isWetReading(1500, 2400, 2800, 1200));

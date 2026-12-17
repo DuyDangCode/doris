@@ -59,7 +59,6 @@ struct VirtualSensorData {
   bool sensor_wet = false;
   uint32_t wet_duration_s = 0;
   bool power_loss = false;
-  bool sensor_fault = false;
   uint16_t time_scale = 10;
 };
 
@@ -177,18 +176,6 @@ struct SensorRegistry {
     }
     return max_s;
   }
-
-  bool hasFault(uint32_t now_ms, uint32_t timeout_ms, uint32_t grace_ms) const {
-    bool any_seen = false;
-    for (size_t i = 0; i < MAX_SENSORS; ++i) {
-      if (!slots[i].seen) continue;
-      any_seen = true;
-      if ((now_ms - slots[i].last_seen_ms) > timeout_ms) return true;
-      if (slots[i].battery_pct < 15) return true;
-    }
-    if (!any_seen && now_ms > grace_ms) return true;
-    return false;
-  }
 };
 
 struct StationInput {
@@ -199,7 +186,6 @@ struct StationInput {
   bool real_sensor_wet = false;
   uint32_t real_wet_duration_s = 0;
   bool real_power_outage = false;
-  bool real_sensor_fault = false;
   bool mop_active = false;
   bool muted = false;
   bool lamp_docked = true;
@@ -213,13 +199,13 @@ struct StationOutput {
   float ai_flood_prob = 0.0f;
   bool test_mode = false;
   bool power_outage = false;
-  bool sensor_fault = false;
   bool mop_active = false;
   bool muted = false;
   bool lamp_docked = true;
   bool vbus_enable = false;
   uint8_t battery_pct = 100;
   bool real_sensor_wet = false;
+  uint32_t wet_duration_s = 0;
   uint32_t uptime_s = 0;
   char reason[96] = {0};
 };
@@ -237,13 +223,9 @@ inline StationOutput evaluateDorisState(const StationInput& in) {
   const uint32_t wet_duration_s =
       in.test_mode ? in.virtual_sensor.wet_duration_s : in.real_wet_duration_s;
   out.power_outage = in.test_mode ? in.virtual_sensor.power_loss : in.real_power_outage;
-  out.sensor_fault = in.test_mode ? in.virtual_sensor.sensor_fault : in.real_sensor_fault;
+  out.wet_duration_s = wet_duration_s;
 
-  if (out.sensor_fault) {
-    out.alert_level = 0;
-    snprintf(out.reason, sizeof(out.reason),
-             "Loi cam bien - Trang nhay cham (khong bao an toan)");
-  } else if (sensor_wet && wet_duration_s >= 600) {
+  if (sensor_wet && wet_duration_s >= 600) {
     out.alert_level = 3;
     snprintf(out.reason, sizeof(out.reason),
              "Nuoc dang (uot >= 10 phut) - Do nhay + coi hu");
@@ -268,8 +250,8 @@ inline StationOutput evaluateDorisState(const StationInput& in) {
              "Moi truong an toan, den ngu vang am");
   }
 
-  // Nguyên tắc an toàn bất biến: Mức 3 luôn bật còi, ngắt VBUS
-  out.muted = (out.alert_level == 3) ? false : in.muted;
+  // Giữ trạng thái tắt tiếng do người dùng chọn; Mức 3 vẫn ngắt VBUS để đèn pin tự sáng
+  out.muted = in.muted;
   out.lamp_docked = (out.power_outage || out.alert_level == 3) ? false : in.lamp_docked;
 
   // Cấp VBUS sạc đèn pin khi có điện lưới, đèn đang cắm đủ 300ms, và không ở Mức 3

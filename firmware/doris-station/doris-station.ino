@@ -6,9 +6,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <WiFiMulti.h>
-#include <esp_now.h>
 #include <esp_task_wdt.h>
-#include <esp_wifi.h>
 
 #include "config.h"
 #include "doris_logic.h"
@@ -37,10 +35,6 @@ DFRobotDFPlayerMini dfPlayer;
 bool dfReady = false;
 #endif
 
-SensorRegistry sensorRegistry;
-volatile bool hasNewPacket = false;
-DorisSensorPacket pendingPacket;
-
 EnvironmentData currentEnv;
 VirtualSensorData currentVirtual;
 DorisAiWeights aiWeights;
@@ -59,12 +53,13 @@ uint32_t lastLedMs = 0;
 uint32_t lastBuzzerMs = 0;
 uint32_t lastVirtualTickMs = 0;
 uint32_t virtualWetAccumMs = 0;
+uint32_t lastApiWetDurationSec = 0;
 uint32_t lampDockedSinceMs = 0;
 bool prevLampDocked = true;
 
 uint8_t prevAlertLevel = 255;
 bool prevPowerOutage = false;
-bool prevSensorFault = false;
+bool prevMuted = false;
 uint32_t lastLevel3AudioMs = 0;
 
 // Trạng thái 3 nút bấm (chống dội + phân biệt nhấn ngắn/giữ)
@@ -80,24 +75,6 @@ struct ButtonState {
 ButtonState btnMute{PIN_BTN_MUTE};
 ButtonState btnMop{PIN_BTN_MOP};
 ButtonState btnTest{PIN_BTN_TEST};
-
-// =============================================================================
-// CALLBACK ESP-NOW (TƯƠNG THÍCH CẢ ARDUINO-ESP32 CORE 2.X VÀ 3.X)
-// =============================================================================
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-void onEspNowRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
-  (void)info;
-#else
-void onEspNowRecv(const uint8_t* mac, const uint8_t* data, int len) {
-  (void)mac;
-#endif
-  if (len != static_cast<int>(sizeof(DorisSensorPacket))) return;
-  DorisSensorPacket pkt;
-  memcpy(&pkt, data, sizeof(DorisSensorPacket));
-  if (!validateSensorPacket(pkt)) return;
-  pendingPacket = pkt;
-  hasNewPacket = true;
-}
 
 // =============================================================================
 // NVS PERSISTENCE (LƯU TRỌNG SỐ AI & CẤU HÌNH)
@@ -139,47 +116,73 @@ void playVoiceTrack(uint8_t trackNum) {
 void updateAudio(const StationOutput& out, uint32_t now_ms) {
   const bool levelChanged = (out.alert_level != prevAlertLevel);
   const bool powerChanged = (out.power_outage && !prevPowerOutage);
-  const bool faultChanged = (out.sensor_fault && !prevSensorFault);
+  const bool justMuted = (out.muted && !prevMuted);
 
-  if (faultChanged) {
-    playVoiceTrack(5);  // 0005.mp3: "Cảm biến bị lỗi."
-  } else if (powerChanged) {
+  if (justMuted) {
+#if ENABLE_DFPLAYER
+    if (dfReady) dfPlayer.stop();
+#endif
+  }
+
+  if (powerChanged && !out.muted) {
     playVoiceTrack(4);  // 0004.mp3: "Mất điện..." + checklist
   } else if (levelChanged) {
     if (out.alert_level == 1 && !out.muted) playVoiceTrack(1);
     if (out.alert_level == 2 && !out.muted) playVoiceTrack(2);
-    if (out.alert_level == 3) {
+    if (out.alert_level == 3 && !out.muted) {
       playVoiceTrack(3);
       lastLevel3AudioMs = now_ms;
     }
-  } else if (out.alert_level == 3 && (now_ms - lastLevel3AudioMs > 12000UL)) {
+  } else if (out.alert_level == 3 && !out.muted && (now_ms - lastLevel3AudioMs > 12000UL)) {
     playVoiceTrack(3);
     lastLevel3AudioMs = now_ms;
   }
 
 #if ENABLE_PIEZO
-  if (out.alert_level == 3) {
-    // Còi hú 2 tông liên tục ở Mức 3 (luôn kêu vì an toàn)
+#if PIEZO_ACTIVE_LOW
+  if (out.alert_level == 3 && !out.muted) {
+    // Còi hú ngắt quãng nhanh ở Mức 3 (tắt được bằng nút tắt tiếng)
+    const bool beepOn = ((now_ms / 260UL) % 2) == 0;
+    digitalWrite(PIN_PIEZO, beepOn ? LOW : HIGH);
+  } else if (out.alert_level == 2 && !out.muted) {
+    // Bíp ngắn 150ms mỗi 2.5 giây ở Mức 2
+    const bool beepOn = (now_ms % 2500UL) < 150UL;
+    digitalWrite(PIN_PIEZO, beepOn ? LOW : HIGH);
+  } else {
+    digitalWrite(PIN_PIEZO, HIGH);  // Tắt còi (Active-LOW)
+  }
+#else
+  static bool buzzerActive = false;
+  if (out.alert_level == 3 && !out.muted) {
+    // Còi hú 2 tông liên tục ở Mức 3 (tắt được bằng nút tắt tiếng)
     if (now_ms - lastBuzzerMs >= 260UL) {
       lastBuzzerMs = now_ms;
       static bool highTone = false;
       highTone = !highTone;
       tone(PIN_PIEZO, highTone ? 2400 : 1700, 240);
+      buzzerActive = true;
     }
   } else if (out.alert_level == 2 && !out.muted) {
     // Bíp ngắn mỗi 2.5 giây ở Mức 2
     if (now_ms - lastBuzzerMs >= 2500UL) {
       lastBuzzerMs = now_ms;
       tone(PIN_PIEZO, 1900, 120);
+      buzzerActive = true;
     }
   } else {
-    noTone(PIN_PIEZO);
+    if (buzzerActive) {
+      noTone(PIN_PIEZO);
+      buzzerActive = false;
+    }
+    pinMode(PIN_PIEZO, OUTPUT);
+    digitalWrite(PIN_PIEZO, LOW);
   }
+#endif
 #endif
 
   prevAlertLevel = out.alert_level;
   prevPowerOutage = out.power_outage;
-  prevSensorFault = out.sensor_fault;
+  prevMuted = out.muted;
 }
 
 // =============================================================================
@@ -200,21 +203,14 @@ void updateLeds(const StationOutput& out, uint32_t now_ms) {
 
   strip.setBrightness(ledBrightness);
 
-  if (out.sensor_fault) {
-    // Trắng nháy chậm 0.5 Hz
-    const bool on = ((now_ms / 1000UL) % 2) == 0;
-    const uint32_t c = on ? makeColor(255, 255, 255, 255) : 0;
-    for (int i = 0; i < LED_COUNT; ++i) strip.setPixelColor(i, c);
-  } else if (out.alert_level == 3) {
+  if (out.alert_level == 3) {
     // Đỏ nháy khẩn cấp
     const bool on = ((now_ms / 180UL) % 2) == 0;
     const uint32_t c = on ? makeColor(255, 20, 20, 0) : makeColor(40, 0, 0, 0);
     for (int i = 0; i < LED_COUNT; ++i) strip.setPixelColor(i, c);
   } else if (out.alert_level == 2) {
     // Cam dâng theo cột tỉ lệ thời gian ướt (30s -> 600s)
-    const uint32_t wet_s =
-        out.test_mode ? currentVirtual.wet_duration_s : sensorRegistry.maxWetDurationSec(now_ms);
-    int lit = 4 + static_cast<int>((min<uint32_t>(wet_s, 600) * (LED_COUNT - 4)) / 600);
+    int lit = 4 + static_cast<int>((min<uint32_t>(out.wet_duration_s, 600) * (LED_COUNT - 4)) / 600);
     for (int i = 0; i < LED_COUNT; ++i) {
       strip.setPixelColor(i, i < lit ? makeColor(255, 110, 10, 0) : makeColor(20, 8, 0, 0));
     }
@@ -329,6 +325,11 @@ void syncWithApi(uint32_t now_ms, const StationOutput& currentOut, bool forceTel
     if (beginHttp(http, plainClient, tlsClient, "/api/device/env")) {
       if (strlen(DEVICE_TOKEN) > 0) http.addHeader("x-device-token", DEVICE_TOKEN);
       int code = http.GET();
+      static int lastEnvHttpCode = 0;
+      if (code != lastEnvHttpCode) {
+        lastEnvHttpCode = code;
+        Serial.printf("[API] GET /api/device/env -> %d\n", code);
+      }
       if (code == 200) {
         JsonDocument doc;
         DeserializationError err = deserializeJson(doc, http.getString());
@@ -341,10 +342,15 @@ void syncWithApi(uint32_t now_ms, const StationOutput& currentOut, bool forceTel
           currentEnv.tide_rising = (strcmp(trend, "rising") == 0);
 
           JsonObject vs = doc["virtual_sensor"];
-          currentVirtual.sensor_wet = vs["sensor_wet"] | false;
-          currentVirtual.wet_duration_s = vs["wet_duration_s"] | 0;
+          const bool apiWet = vs["sensor_wet"] | false;
+          const uint32_t apiWetDur = vs["wet_duration_s"] | 0;
+          if (!apiWet || apiWetDur != lastApiWetDurationSec) {
+            lastApiWetDurationSec = apiWetDur;
+            virtualWetAccumMs = apiWet ? (apiWetDur * 1000UL) : 0UL;
+          }
+          currentVirtual.sensor_wet = apiWet;
+          currentVirtual.wet_duration_s = apiWetDur;
           currentVirtual.power_loss = vs["power_loss"] | false;
-          currentVirtual.sensor_fault = vs["sensor_fault"] | false;
           currentVirtual.time_scale = vs["time_scale"] | 10;
 
           JsonArray cmds = doc["pending_commands"].as<JsonArray>();
@@ -376,7 +382,6 @@ void syncWithApi(uint32_t now_ms, const StationOutput& currentOut, bool forceTel
       doc["ai_flood_prob"] = currentOut.ai_flood_prob;
       doc["test_mode"] = currentOut.test_mode;
       doc["power_outage"] = currentOut.power_outage;
-      doc["sensor_fault"] = currentOut.sensor_fault;
       doc["mop_active"] = currentOut.mop_active;
       doc["muted"] = currentOut.muted;
       doc["lamp_docked"] = currentOut.lamp_docked;
@@ -398,12 +403,27 @@ void syncWithApi(uint32_t now_ms, const StationOutput& currentOut, bool forceTel
 // SETUP & LOOP
 // =============================================================================
 void setup() {
+#if ENABLE_PIEZO
+  pinMode(PIN_PIEZO, OUTPUT);
+#if PIEZO_ACTIVE_LOW
+  digitalWrite(PIN_PIEZO, HIGH);
+#else
+  digitalWrite(PIN_PIEZO, LOW);
+#endif
+#endif
   Serial.begin(115200);
   delay(1500);
   Serial.println("\n=== DORIS STATION KHOI DONG ===");
 
   pinMode(PIN_STATUS_LED, OUTPUT);
   pinMode(PIN_BTN_MUTE, INPUT_PULLUP);
+#if MUTE_USE_TOGGLE_SWITCH
+  delay(10);
+  btnMute.lastRaw = digitalRead(PIN_BTN_MUTE);
+  btnMute.stable = btnMute.lastRaw;
+  muted = (btnMute.stable == LOW);
+  Serial.printf("[Mute Switch] Trang thai ban dau: %s\n", muted ? "TAT TIENG" : "BAT TIENG");
+#endif
   pinMode(PIN_BTN_MOP, INPUT_PULLUP);
   pinMode(PIN_BTN_TEST, INPUT_PULLUP);
 #if ENABLE_HALL_SENSOR
@@ -433,6 +453,9 @@ void setup() {
 #endif
 
   WiFi.mode(WIFI_STA);
+#if BOARD_ESP32_C3_SUPERMINI
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
   if (strlen(WIFI_SSID_1) > 0 && strcmp(WIFI_SSID_1, "YOUR_WIFI_SSID") != 0) {
     wifiMulti.addAP(WIFI_SSID_1, WIFI_PASS_1);
   }
@@ -441,22 +464,21 @@ void setup() {
 
   Serial.print("[WiFi] Dang ket noi...");
   uint32_t startWait = millis();
-  while (wifiMulti.run() != WL_CONNECTED && millis() - startWait < 6000UL) {
+  while (wifiMulti.run() != WL_CONNECTED && millis() - startWait < 12000UL) {
     delay(250);
   }
-  Serial.println(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "Offline mode");
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("OK (%s -> %s)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+  } else {
+    Serial.printf("Offline mode (status=%d)\n", static_cast<int>(WiFi.status()));
+  }
   Serial.print("[Station MAC] ");
   Serial.println(WiFi.macAddress());
 
-  if (esp_now_init() == ESP_OK) {
-    esp_now_register_recv_cb(onEspNowRecv);
-    Serial.println("[ESP-NOW] San sang nhan cam bien");
-  }
-
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
   esp_task_wdt_config_t wdtCfg = {.timeout_ms = 15000, .idle_core_mask = 0, .trigger_panic = true};
-  if (esp_task_wdt_init(&wdtCfg) == ESP_ERR_INVALID_STATE) {
-    esp_task_wdt_reconfigure(&wdtCfg);
+  if (esp_task_wdt_reconfigure(&wdtCfg) == ESP_ERR_INVALID_STATE) {
+    esp_task_wdt_init(&wdtCfg);
   }
   esp_task_wdt_add(NULL);
 #else
@@ -473,21 +495,34 @@ void loop() {
     static uint32_t lastReconnect = 0;
     if (now_ms - lastReconnect > 10000UL) {
       lastReconnect = now_ms;
-      wifiMulti.run();
+      if (wifiMulti.run() == WL_CONNECTED) {
+        Serial.printf("[WiFi] Da ket noi: %s (IP: %s)\n", WiFi.SSID().c_str(),
+                      WiFi.localIP().toString().c_str());
+      }
     }
-  }
-
-  if (hasNewPacket) {
-    hasNewPacket = false;
-    sensorRegistry.ingest(pendingPacket, now_ms);
   }
 
   if (mopActive && now_ms >= mopExpireMs) mopActive = false;
 
   // Đọc 3 nút vật lý
+#if MUTE_USE_TOGGLE_SWITCH
+  {
+    const bool rawMute = digitalRead(PIN_BTN_MUTE);
+    if (rawMute != btnMute.lastRaw) {
+      btnMute.lastChangeMs = now_ms;
+      btnMute.lastRaw = rawMute;
+    }
+    if ((now_ms - btnMute.lastChangeMs) > 40UL && rawMute != btnMute.stable) {
+      btnMute.stable = rawMute;
+      muted = (btnMute.stable == LOW);
+      Serial.printf("[Mute Switch] %s\n", muted ? "TAT TIENG" : "BAT TIENG");
+    }
+  }
+#else
   pollButton(
       btnMute, now_ms, []() { muted = !muted; },
       []() { applyCommand("false_alarm", 0, -1, -1); });
+#endif
   pollButton(
       btnMop, now_ms, []() { applyCommand("mop_mode", mopActive ? 0 : 15, -1, -1); }, nullptr);
   pollButton(
@@ -503,10 +538,10 @@ void loop() {
     if (c == 'f') applyCommand("false_alarm", 0, -1, -1);
     if (c == 'r') applyCommand("reset_ai", 0, -1, -1);
     if (c == 's') {
-      Serial.printf("Lvl=%d AI=%.2f Test=%d Fault=%d Outage=%d Reason=%s\n",
+      Serial.printf("Lvl=%d AI=%.2f Test=%d Outage=%d Muted=%d Reason=%s\n",
                     lastOutput.alert_level, lastOutput.ai_flood_prob,
-                    lastOutput.test_mode, lastOutput.sensor_fault,
-                    lastOutput.power_outage, lastOutput.reason);
+                    lastOutput.test_mode,
+                    lastOutput.power_outage, lastOutput.muted, lastOutput.reason);
     }
   }
 
@@ -541,10 +576,9 @@ void loop() {
   in.virtual_sensor = effectiveVs;
   in.weights = aiWeights;
   in.test_mode = testMode;
-  in.real_sensor_wet = sensorRegistry.anyWet();
-  in.real_wet_duration_s = sensorRegistry.maxWetDurationSec(now_ms);
+  in.real_sensor_wet = false;
+  in.real_wet_duration_s = 0;
   in.real_power_outage = realPowerOutage;
-  in.real_sensor_fault = sensorRegistry.hasFault(now_ms, SENSOR_TIMEOUT_MS, STARTUP_GRACE_MS);
   in.mop_active = mopActive;
   in.muted = muted;
   in.lamp_docked = lampDocked;
